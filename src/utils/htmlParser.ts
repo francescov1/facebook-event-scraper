@@ -126,6 +126,16 @@ export const getUserStats = (html: string) => {
 
 // Only called for non-online events
 export const getLocation = (html: string): EventLocation | null => {
+  // The event itself has event_place set to null for events with no locations set. Check this first, since other event_place fields in the HTML can belong to other events (eg suggested events)
+  const { jsonData: eventData } = findJsonInString(
+    html,
+    'event',
+    (candidate) => candidate.day_time_sentence
+  );
+  if (eventData?.event_place === null) {
+    return null;
+  }
+
   const { jsonData, startIndex } = findJsonInString(
     html,
     'event_place',
@@ -137,11 +147,6 @@ export const getLocation = (html: string): EventLocation | null => {
     throw new Error(
       'No location information found, please verify that your event URL is correct'
     );
-  }
-
-  // If jsonData is null, it means we did find the event_place field but it was set to null. This happens for events with no locations set
-  if (jsonData === null) {
-    return null;
   }
 
   return {

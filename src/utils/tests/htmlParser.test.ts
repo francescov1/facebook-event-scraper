@@ -12,7 +12,7 @@ function mockJsonReturnData(jsonData: any, startIndex = 0, endIndex = 10) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  jest.resetAllMocks();
 });
 
 describe('getDescription', () => {
@@ -334,6 +334,10 @@ describe('getUserStats', () => {
 describe('getLocation', () => {
   it('should return the location with all values present', () => {
     mockJsonReturnData({
+      day_time_sentence: 'some date',
+      event_place: { id: 'some id' }
+    });
+    mockJsonReturnData({
       id: 'some id',
       name: 'some name',
       best_description: { text: 'some description' },
@@ -356,6 +360,11 @@ describe('getLocation', () => {
     });
     const result = htmlParser.getLocation('some html');
 
+    expect(findJsonInStringSpy).toHaveBeenCalledWith(
+      'some html',
+      'event',
+      expect.any(Function)
+    );
     expect(findJsonInStringSpy).toHaveBeenCalledWith(
       'some html',
       'event_place',
@@ -382,6 +391,10 @@ describe('getLocation', () => {
 
   it('should return the location with missing values set to null', () => {
     mockJsonReturnData({
+      day_time_sentence: 'some date',
+      event_place: { id: 'some id' }
+    });
+    mockJsonReturnData({
       id: 'some id',
       name: 'some name',
       location: null,
@@ -389,6 +402,11 @@ describe('getLocation', () => {
     });
     const result = htmlParser.getLocation('some html');
 
+    expect(findJsonInStringSpy).toHaveBeenCalledWith(
+      'some html',
+      'event',
+      expect.any(Function)
+    );
     expect(findJsonInStringSpy).toHaveBeenCalledWith(
       'some html',
       'event_place',
@@ -407,19 +425,61 @@ describe('getLocation', () => {
     });
   });
 
-  it('should return null for an event with a null location', () => {
-    mockJsonReturnData(null, 0, 10);
-    const result = htmlParser.getLocation('some html');
-    expect(result).toBeNull();
-  });
-
   it('should throw an error if no location field is found', () => {
+    mockJsonReturnData({ day_time_sentence: 'some date' });
     mockJsonReturnData(null, -1, -1);
     expect(() => htmlParser.getLocation('some html')).toThrow(
       new Error(
         'No location information found, please verify that your event URL is correct'
       )
     );
+  });
+
+  // The tests below don't mock findJsonInString: they parse HTML fragments shaped like an event page
+  it('should return null for an event with a null location', () => {
+    const html =
+      '<script>{"event":{"id":"1","day_time_sentence":"some date","event_place":null,"is_online":false}}</script>' +
+      '<script>{"event_suggested_events":{"edges":[{"node":{"id":"2","event_place":{"__typename":"FreeformPlace","contextual_name":"another place","id":"3"}}}]}}</script>';
+
+    const result = htmlParser.getLocation(html);
+
+    expect(result).toBeNull();
+  });
+
+  it(`should not return another event's location for an event with a null location`, () => {
+    const html =
+      '<script>{"event":{"id":"1","day_time_sentence":"some date","event_place":null,"is_online":false}}</script>' +
+      '<script>{"event_suggested_events":{"edges":[{"node":{"id":"2","event_place":{"__typename":"Page","name":"another place","location":{"latitude":123,"longitude":456},"place_type":"PLACE","id":"3"}}}]}}</script>';
+
+    const result = htmlParser.getLocation(html);
+
+    expect(result).toBeNull();
+  });
+
+  it('should return the location for an event with a location set', () => {
+    const html =
+      '<script>{"event":{"id":"1","event_place":{"__typename":"Page","name":"some name","location":{"latitude":123,"longitude":456,"reverse_geocode":{"country_alpha_two":"CA"}},"url":"some url","id":"some id","place_type":"PLACE","best_description":{"text":"some description"},"address":{"street":"some street"},"city":{"contextual_name":"some city","id":"some city id"}}}}</script>' +
+      '<script>{"event":{"id":"1","day_time_sentence":"some date","event_place":{"__typename":"Page","name":"some name","id":"some id"},"is_online":false}}</script>';
+
+    const result = htmlParser.getLocation(html);
+
+    expect(result).toEqual({
+      id: 'some id',
+      name: 'some name',
+      description: 'some description',
+      url: 'some url',
+      coordinates: {
+        latitude: 123,
+        longitude: 456
+      },
+      countryCode: 'CA',
+      type: 'PLACE',
+      address: 'some street',
+      city: {
+        name: 'some city',
+        id: 'some city id'
+      }
+    });
   });
 });
 
