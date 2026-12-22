@@ -11,6 +11,11 @@ export const getEventListFromPageOrProfile = (
   const { jsonData } = findJsonInString(html, 'collection');
 
   if (!jsonData) {
+    // When there are no events to list, the events tab is present but has no collections, only a null state message
+    if (html.includes('"all_collections":{"nodes":[]},"null_state_message"')) {
+      return [];
+    }
+
     throw new Error(
       'No event data found, please verify that your URL is correct and the events are accessible without authentication'
     );

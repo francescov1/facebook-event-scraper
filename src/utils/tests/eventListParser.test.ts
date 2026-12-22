@@ -75,6 +75,32 @@ describe('getEventListFromPageOrProfile', () => {
       )
     );
   });
+
+  // These use the real findJsonInString, on HTML in the shape of the events tab of a page
+  const eventsTabHtml = (collections: string) =>
+    `<script>{"all_collections":{"nodes":[{"tab_key":"photos_by","id":"1"}]},"section_actions_renderer":null,"all_collections":{"nodes":[${collections}]},"null_state_message":{"ranges":[],"text":"No events to show"}}</script>`;
+
+  it('should return empty list if the events tab has no collections', () => {
+    expect(
+      eventListParser.getEventListFromPageOrProfile(eventsTabHtml(''))
+    ).toEqual([]);
+  });
+
+  it('should throw an error if the events tab has collections in an unknown format', () => {
+    expect(() =>
+      eventListParser.getEventListFromPageOrProfile(
+        eventsTabHtml('{"unknown":{}}')
+      )
+    ).toThrow('No event data found');
+  });
+
+  it('should throw an error if there is no events tab', () => {
+    expect(() =>
+      eventListParser.getEventListFromPageOrProfile(
+        '<html><form id="login_form"></form></html>'
+      )
+    ).toThrow('No event data found');
+  });
 });
 
 describe('getEventListFromGroup', () => {
